@@ -23,7 +23,7 @@ input[type=text],textarea{width:100%;margin-bottom:8px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:5}
 nav button{border:0;background:none;padding:14px 4px;font:inherit;font-weight:700;color:var(--mut)}nav button.on{color:var(--ac);box-shadow:inset 0 3px var(--ac)}
 #as{counter-reset:n}#as .st i::before{counter-increment:n;content:counter(n)}
-.nb{border:0;background:none;font-size:16px;padding:2px 4px}.st input.sn{display:none;flex-basis:100%;width:100%;margin:0 0 4px 28px;font-size:14px}.st input.sn.on{display:block}
+.nb{border:0;background:none;font-size:16px;padding:2px 4px}.setctrl{display:flex;align-items:center;gap:10px;margin-top:8px}.setctrl button{border:0;border-radius:8px;background:#e3e8ee;color:var(--ink);font:inherit;font-weight:800;padding:6px 12px}.bestbox{padding:8px 10px;background:#f4f6f9;border-radius:8px;margin-top:6px;font-size:13px}.st input.sn{display:none;flex-basis:100%;width:100%;margin:0 0 4px 28px;font-size:14px}.st input.sn.on{display:block}
 label.ck{display:inline-flex;gap:6px;margin:4px 14px 4px 0}h3{margin:0 0 8px;font-size:15px}
 </style></head><body><header><h1>Workout <small style="font-weight:400;opacity:.6">v5</small> <span id="cs" style="float:right;font-size:14px"></span></h1><div class="seg" id="sp"></div></header><main id="v"></main><nav id="nv"></nav>
 <script>
@@ -95,7 +95,7 @@ async function sync(q){if(!C.url)return q||alert('設定でWeb AppのURLを入�
 try{const g=await(await fetch(C.url+'?token='+encodeURIComponent(C.token||''))).json();if(!g.ok)throw g.error;merge(g.data);
 const r=await(await fetch(C.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:C.token,data:{ses:D.ses,xo:D.xo,del:D.del}})})).json();if(!r.ok)throw r.error;
 C.last=Date.now();saveC();save(1);rebuild();setCS('ok');if(!XE&&!HE&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))draw()}catch(e){setCS('ng',e)}}
-const OP=new Set(),OV={};let EX,EXB,tab='m',LG={},LK={},SF={},PL,XE=null;
+const OP=new Set(),OV={},SHOWBEST={};let EX,EXB,tab='m',LG={},LK={},SF={},PL,XE=null;
 function fin(e){const g={};for(const p in e.pt)g[P[p][1]]=Math.max(g[P[p][1]]||0,e.pt[p]);
 e.p=Object.keys(g).filter(k=>g[k]>=.6);e.s=Object.keys(g).filter(k=>g[k]<.6);if(!e.p.length)e.p=Object.keys(g).sort((a,b)=>g[b]-g[a]).slice(0,1);
 e.k=[e.n,...(e.al||[])].map(nm);if(!e.v||!e.v.length)e.v=[['標準',{}]];e.v.forEach(x=>{x[2]=Object.assign({u:UNI.includes(e.id)?1:0,w:e.eq=='D'?'e':'t',n:''},x[2]||{})})}
@@ -104,6 +104,10 @@ const coefOf=(e,fi)=>{const c={...e.pt},d=(e.v[fi]||e.v[0])[1];for(const p in d)
 const Rp=(F,p,v=0)=>100*Math.exp(-(F[p]+v)/P[p][3]);
 const Rg=(F,g,vf)=>GP[g].reduce((a,p)=>a+Rp(F,p,vf?vf[p]:0),0)/GP[g].length;
 const lastT=id=>{let t=0;for(const s of D.ses)if(s.t>t&&s.it.some(i=>i.ex==id))t=s.t;return t};
+function recentUse(id,days=28){const now=Date.now(),cut=days*864e5;let n=0;for(const s of D.ses){if(now-s.t>cut)continue;if(s.it.some(i=>i.ex==id))n+=Math.exp(-(now-s.t)/(14*864e5))}return n}
+function bestOf(id){let weight=null,est=null;for(const s of D.ses)for(const it of s.it)if(it.ex==id)for(const set of it.s||[]){const w=+set.w||0,r=+set.r||0;if(!r)continue;const q={w,r,b:it.b||'t',t:s.t};if(!weight||w>weight.w||w==weight.w&&r>weight.r)weight=q;const e=w*(1+r/30);if(!est||e>est.e)est={...q,e}}return{weight,est}}
+function bestHTML(id){const b=bestOf(id),fmt=q=>q?`${q.w}kg${q.b=='e'?' / 片側':''} × ${q.r}回（${new Date(q.t).toLocaleDateString('ja-JP')}）`:'記録なし';return b.weight||b.est?`<div class="bestbox"><b>重量ベスト：</b>${fmt(b.weight)}<br><b>推定1RM：</b>${b.est?`${b.est.e.toFixed(1)}kg${b.est.b=='e'?' / 片側':''}（${b.est.w}kg × ${b.est.r}回、${new Date(b.est.t).toLocaleDateString('ja-JP')}）`:'記録なし'}</div>`:'<div class="bestbox mut">この種目の記録はまだありません。</div>'}
+function toggleBest(id){SHOWBEST[id]=!SHOWBEST[id];draw()}
 function fat(){const F={},n=Date.now();for(const p in P)F[p]=0;
 // セッションごとに負荷を合計→飽和（1-exp）で疲労率に→時間で指数減衰→複数セッションは「残り回復率の掛け算」で合成。F は等価負荷に戻して返す（Rp/Rg の仕様はそのまま）
 for(const s of D.ses){const h=(n-s.t)/36e5;if(h<0)continue;const L={};
@@ -132,7 +136,7 @@ sl.sort((a,b)=>(a.i>0)-(b.i>0));
 const vf={},used=new Set();for(const p in P)vf[p]=0;
 const low=(Rg(F,'qu',vf)+Rg(F,'ha',vf)+Rg(F,'gl',vf))/3;
 sl.forEach(s=>{s.key=s.x+'#'+s.i;const[m,tag]=s.x.split(':');
-const sc2=e=>{let v=s.i==0?(e.c>=2?1.2:0):(e.c<=1?.6:0);for(const j in e.pt)v-=e.pt[j]*(1-Rp(F,j,vf[j])/100)*2.5;
+const sc2=e=>{let v=s.i==0?(e.c>=2?1.2:0):(e.c<=1?.6:0);for(const j in e.pt)v-=e.pt[j]*(1-Rp(F,j,vf[j])/100)*2.5;const uses=recentUse(e.id),since=lastT(e.id)?(Date.now()-lastT(e.id))/864e5:99;v-=Math.min(1.15,Math.max(0,uses-1)*.3);if(uses>0&&uses<=1.5&&since<10)v+=.2;
 if(e.c==3&&low<50)v-=1.5;if(used.has(e.id))v-=5;const t=lastT(e.id),d=t?(Date.now()-t)/864e5:99;v+=t?Math.min(d,14)/14*.5:.3;if(t&&d<1.5)v-=1;return v};
 s.c=EX.filter(e=>e.p.includes(m)&&(!tag||e.tag==tag)&&D.st.eq[e.eq]).map(e=>[e,sc2(e)]).sort((a,b)=>b[1]-a[1]).map(a=>a[0]);
 s.e=s.c.find(e=>e.id==LK[s.key])||s.c[0];if(!s.e)return;
@@ -175,14 +179,15 @@ h+=`<div class="card mut">${sp.n}／${sp.s[sk].n}　${sum}セット（目安 ${M
 if(!sl.length)return h+'<div class="card">今日は全体的に回復途中。休むか、別の部位を選んでや。</div>';
 sl.forEach(s=>{const o=s.o,ok=s.key+'|'+s.e.id+'|'+s.f,k=ok+'|'+s.gi+'|'+(o.u?1:0)+o.w,a=LG[k]=LG[k]||Array.from({length:s.n},()=>({w:s.g.w,r:s.g.r,d:0})),g0=s.x.split(':')[0],cf=coefOf(s.e,s.f);
 h+=`<div class="card"><div class="mu">${G[g0]}${s.x.includes(':')?'（'+(s.x.endsWith('rear')?'後部':'中部')+'）':''}${LK[s.key]?'　手動選択':''}</div>
-<select onchange="pick('${s.key}',this.value)">${s.c.map((e,i)=>{const r=Math.min(...e.p.map(g=>Rg(F,g)));return`<option value="${e.id}" ${e.id==s.e.id?'selected':''}>${i==0?'★ ':''}${e.n}${r<40?'（疲労大）':''}${wl(e,s)}</option>`}).join('')}</select>
+<select onchange="pick('${s.key}',this.value)">${s.c.map((e,i)=>{const r=Math.min(...e.p.map(g=>Rg(F,g)));return`<option value="${e.id}" ${e.id==s.e.id?'selected':''}>${i==0?'★ ':''}${e.n}${r<40?'（疲労大）':''}${wl(e,s)}</option>`}).join('')}</select><button class="btn g" style="margin:6px 0 0;padding:8px" onclick="toggleBest('${s.e.id}')">${SHOWBEST[s.e.id]?'最高記録を閉じる':'種目別ベスト'}</button>${SHOWBEST[s.e.id]?bestHTML(s.e.id):''}
 <div class="row" style="margin-top:6px"><select onchange="setF('${s.key}',this.value)">${s.e.v.map((x,i)=>`<option value="${i}" ${i==s.f?'selected':''}>${x[0]}</option>`).join('')}<option value="new">＋新しいフォーム…</option></select><select onchange="setG('${s.key}',this.value)">${GL.map((x,i)=>`<option value="${i}" ${i==s.gi?'selected':''}>${x[0]} ${x[1]||s.e.lo}-${x[2]||s.e.hi}回</option>`).join('')}</select></div>
 <div class="row" style="margin-top:6px"><select onchange="setO('${ok}','u',+this.value)"><option value="0" ${o.u?'':'selected'}>両手（同時）</option><option value="1" ${o.u?'selected':''}>片手・片脚ずつ</option></select><select onchange="setO('${ok}','w',this.value)"><option value="t" ${o.w=='t'?'selected':''}>重量：合計</option><option value="e" ${o.w=='e'?'selected':''}>重量：片側・1個あたり</option></select></div>
 <input type="text" placeholder="今回のメモ（フォーム・やり方）" value="${esc(o.m||'')}" oninput="setM('${ok}',this.value)" style="margin:6px 0 0">
 <div class="mut" style="margin-top:6px">効く部位：${Object.entries(cf).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([p,x])=>P[p][0]+' '+Math.round(x*100)+'%').join('・')}</div>
 ${o.n?'<div class="mut">指示：'+hx(o.n)+'</div>':''}<div class="tg">${s.g.w===''?'':s.g.w+'<small>kg'+(o.w=='e'?'/片側':'')+'</small>'}${s.g.r}<small>回 × ${s.n}set</small></div><div class="mut">${s.g.note}</div>${s.g.lm?'<div class="mut">前回のメモ：'+hx(s.g.lm)+'</div>':''}
-<div style="margin-top:8px">${a.map((x,i)=>`<div class="st"><i>${i+1}</i><input type="number" step="any" inputmode="decimal" value="${x.w}" oninput="LG['${k}'][${i}].w=this.value">kg<input type="number" inputmode="numeric" value="${x.r}" oninput="LG['${k}'][${i}].r=this.value">回<button class="nb" onclick="this.parentNode.querySelector('.sn').classList.toggle('on')">📝</button><input type="checkbox" ${x.d?'checked':''} onchange="LG['${k}'][${i}].d=this.checked"><input type="text" class="sn ${x.n?'on':''}" placeholder="このセットのメモ" value="${esc(x.n||'')}" oninput="LG['${k}'][${i}].n=this.value"></div>`).join('')}</div></div>`});
+<div style="margin-top:8px">${a.map((x,i)=>`<div class="st"><i>${i+1}</i><input type="number" step="any" inputmode="decimal" value="${x.w}" oninput="LG['${k}'][${i}].w=this.value">kg<input type="number" inputmode="numeric" value="${x.r}" oninput="LG['${k}'][${i}].r=this.value">回<button class="nb" onclick="this.parentNode.querySelector('.sn').classList.toggle('on')">📝</button><input type="checkbox" ${x.d?'checked':''} onchange="LG['${k}'][${i}].d=this.checked"><input type="text" class="sn ${x.n?'on':''}" placeholder="このセットのメモ" value="${esc(x.n||'')}" oninput="LG['${k}'][${i}].n=this.value"></div>`).join('')}<div class="setctrl"><button onclick="resizeSets('${k}',-1)">−</button><b>${a.length}セット</b><button onclick="resizeSets('${k}',1)">＋</button></div></div></div>`});
 return h+'<button class="btn" onclick="done()">チェックしたセットを記録して終了</button>'}
+function resizeSets(k,d){const a=LG[k]||[];if(d<0){if(a.length<=1)return;a.pop()}else{const z=a[a.length-1]||{w:0,r:0};a.push({w:z.w,r:z.r,d:0})}LG[k]=a;draw()}
 function done(){const it=[];for(const s of PL.sl){const a=(LG[s.key+'|'+s.e.id+'|'+s.f+'|'+s.gi+'|'+(s.o.u?1:0)+s.o.w]||[]).filter(x=>x.d&&+x.r>0);if(a.length)it.push({ex:s.e.id,f:s.f,g:s.gi,b:s.o.w,u:s.o.u,m:s.o.m||undefined,s:a.map(x=>({w:+x.w||0,r:+x.r,...(x.n?{n:x.n}:{})}))})}
 if(!it.length)return alert('チェックの入ったセットがないで');D.ses.push({id:'m'+Date.now(),t:Date.now(),sp:D.st.split,it});D.st.sess='';save();LG={};LK={};SF={};for(const k in OV)delete OV[k];tab='r';draw()}
 function vRec(){const F=PL.F,n=Date.now(),bar=r=>`<div class="bar"><b style="width:${r}%;background:${col(r)}"></b></div>`;
